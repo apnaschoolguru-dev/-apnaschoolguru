@@ -1,0 +1,867 @@
+import React, { useEffect, useMemo, useState } from "react";
+import { createRoot } from "react-dom/client";
+import {
+  Bell,
+  BookOpen,
+  Bot,
+  Building2,
+  CalendarDays,
+  CreditCard,
+  GraduationCap,
+  LayoutDashboard,
+  LockKeyhole,
+  LogOut,
+  Megaphone,
+  Network,
+  PlayCircle,
+  Search,
+  ShieldCheck,
+  Sparkles,
+  UserPlus,
+  Users,
+  WalletCards
+} from "lucide-react";
+import { loadConfig, loadDashboard, loadLearning, loadMe, loadProfile, loadPublicSite, login, register, searchAll } from "./lib/api";
+import "./styles.css";
+
+const nav = [
+  { id: "dashboard", label: "Dashboard", icon: LayoutDashboard, roles: ["student", "faculty", "management", "super-admin", "parent"] },
+  { id: "search", label: "Universal Search", icon: Search, roles: ["management", "super-admin", "faculty"] },
+  { id: "profile", label: "Academic ID", icon: GraduationCap, roles: ["student", "faculty", "management", "super-admin", "parent"] },
+  { id: "learning", label: "AI & Doubts", icon: Bot, roles: ["student", "faculty"] },
+  { id: "academics", label: "Academics", icon: BookOpen, roles: ["student", "faculty", "management", "parent"] },
+  { id: "fees", label: "Fees", icon: CreditCard, roles: ["student", "management", "parent"] },
+  { id: "live", label: "Live Class", icon: PlayCircle, roles: ["student", "faculty"] },
+  { id: "public", label: "Public Website", icon: Building2, roles: ["management", "super-admin"] },
+  { id: "growth", label: "GTM & Billing", icon: WalletCards, roles: ["management", "super-admin"] },
+  { id: "permissions", label: "Permissions", icon: ShieldCheck, roles: ["student", "faculty", "management", "super-admin", "parent"] }
+];
+
+const roleModules = {
+  "super-admin": [
+    { id: "create-institutions", label: "Create Institutions", icon: Building2, status: "Allowed", description: "Add a new school, PU college, degree college, or trust campus.", reads: ["Institution"], writes: ["Institution"], actions: ["Create institution", "Assign trust/group", "Enable modules"] },
+    { id: "set-type", label: "Set Type", icon: Network, status: "Allowed", description: "Configure school, PU, engineering, degree, or group-level setup.", reads: ["Institution"], writes: ["Institution"], actions: ["Set institution type", "Configure vocabulary", "Apply phase modules"] },
+    { id: "platform", label: "Manage Platform", icon: ShieldCheck, status: "Allowed", description: "Control platform-wide settings, tenant status, modules, and rollout health.", reads: ["Institution", "Membership"], writes: ["Platform settings"], actions: ["Manage tenants", "Review health", "Control module availability"] },
+    { id: "support-view", label: "Support View", icon: Users, status: "Allowed", description: "See all tenants for support and operational troubleshooting.", reads: ["Institution", "Membership"], writes: ["Support notes"], actions: ["Open tenant", "Log support reason", "Escalate issue"] },
+    { id: "student-data-audit", label: "Student Data Audit", icon: LockKeyhole, status: "Restricted", description: "Student personal data requires an audited support reason before access.", reads: ["Audit log"], writes: ["Audit entry"], actions: ["Request audited access", "Review access log", "Close support case"] }
+  ],
+  management: [
+    { id: "institution-profile", label: "Institution Profile", icon: Building2, status: "Editable", description: "Name, type, logo, address, accreditation status, and campus photo.", reads: ["Institution"], writes: ["Institution"], actions: ["Edit profile", "Update accreditation", "Upload campus photo"] },
+    { id: "institution-dashboard", label: "Institution Dashboard", icon: LayoutDashboard, status: "Live", description: "Live counts for students, teachers, classes/branches, active users, and attendance overview.", reads: ["Institution", "Membership", "Attendance"], writes: [], actions: ["View counts", "Review engagement", "Open attendance overview"] },
+    { id: "people-management", label: "People Management", icon: Users, status: "Editable", description: "List, add, edit students and teachers, assign classes/branches, and bulk import CSV.", reads: ["Person", "Membership"], writes: ["Person", "Membership"], actions: ["Add student", "Add teacher", "Bulk import CSV", "Assign class/branch"] },
+    { id: "notices", label: "Notices & Circulars", icon: Megaphone, status: "Publish", description: "Create notices, target whole institution/class/branch, and publish.", reads: ["Notice", "Membership"], writes: ["Notice"], actions: ["Create notice", "Choose target", "Publish circular"] },
+    { id: "events", label: "Events", icon: CalendarDays, status: "Editable", description: "Create and manage the events calendar.", reads: ["Event"], writes: ["Event"], actions: ["Create event", "Update calendar", "Notify audience"] },
+    { id: "feedback", label: "Feedback", icon: Bot, status: "Inbox", description: "Inbox for feedback and complaints; mark resolved and respond.", reads: ["Feedback"], writes: ["Feedback response"], actions: ["Open inbox", "Mark resolved", "Respond"] },
+    { id: "admissions", label: "Admissions", icon: UserPlus, status: "CRM", description: "Capture and track admission enquiry status.", reads: ["Enquiry"], writes: ["Enquiry"], actions: ["Add enquiry", "Update status", "Assign follow-up"] },
+    { id: "fee-overview", label: "Fee Overview", icon: CreditCard, status: "Read-only", description: "Paid/pending fee summary, synced or manually entered.", reads: ["FeeRecord"], writes: [], actions: ["View paid summary", "View pending summary", "Export fee list"] },
+    { id: "reports", label: "Reports / Exports", icon: WalletCards, status: "Export", description: "Basic CSV/PDF exports. Accreditation packs come later.", reads: ["Institution", "Membership", "Attendance", "FeeRecord"], writes: ["Export file"], actions: ["Export CSV", "Export PDF", "Prepare basic report"] }
+  ],
+  faculty: [
+    { id: "teacher-profile", label: "Profile", icon: GraduationCap, status: "Editable", description: "Name, qualification, department, subjects, and experience.", reads: ["Person", "Membership"], writes: ["Profile fields"], actions: ["Edit qualification", "Update subjects", "Update experience"] },
+    { id: "my-classes", label: "My Classes", icon: Users, status: "Own classes", description: "Assigned classes, sections, and subjects.", reads: ["Membership", "Subject"], writes: [], actions: ["View classes", "Open section", "Filter by subject"] },
+    { id: "class-students", label: "Student List", icon: Users, status: "Own classes", description: "Student list per class with basic info and photo.", reads: ["Membership"], writes: [], actions: ["Open roster", "Search student", "View basic profile"] },
+    { id: "take-attendance", label: "Attendance", icon: CalendarDays, status: "Fast flow", description: "Take, mark, and edit attendance per class per day.", reads: ["Membership", "Timetable"], writes: ["Attendance"], actions: ["Take attendance", "Edit attendance", "Save today's class"] },
+    { id: "materials", label: "Notes / Material", icon: BookOpen, status: "Share", description: "Upload and share study material by subject.", reads: ["Subject"], writes: ["Material"], actions: ["Upload notes", "Share material", "Choose subject"] },
+    { id: "grades", label: "Marks / Grades", icon: WalletCards, status: "Editable", description: "Enter and view scores per exam per student.", reads: ["Membership"], writes: ["Mark"], actions: ["Enter marks", "View grade sheet", "Publish scores"] },
+    { id: "announcements", label: "Announcements", icon: Megaphone, status: "Class scope", description: "Post announcements to own class.", reads: ["Membership"], writes: ["Notice"], actions: ["Post announcement", "Select class", "Publish"] },
+    { id: "assignments", label: "Assignments", icon: BookOpen, status: "Phase 2", description: "Create assignments, set due date, and view submissions.", reads: ["Assignment"], writes: ["Assignment"], actions: ["Create assignment", "Set due date", "View submissions"] },
+    { id: "teacher-timetable", label: "Timetable", icon: CalendarDays, status: "View", description: "View own teaching schedule.", reads: ["Timetable"], writes: [], actions: ["View schedule", "Filter day", "Open class"] },
+    { id: "doubts-live", label: "Doubts / Go Live", icon: PlayCircle, status: "Phase 2", description: "Answer doubts and start live class engagement.", reads: ["Doubt"], writes: ["Doubt response", "Live session"], actions: ["Answer doubt", "Go live", "Close session"] }
+  ],
+  student: [
+    { id: "student-profile", label: "Profile", icon: GraduationCap, status: "Editable", description: "Name, class/branch/sem, Roll/USN, photo, and ID proof upload.", reads: ["Own Membership"], writes: ["Profile fields"], actions: ["Edit profile", "Upload photo", "Upload ID proof"] },
+    { id: "student-timetable", label: "Timetable", icon: CalendarDays, status: "View", description: "View my schedule.", reads: ["Timetable"], writes: [], actions: ["View schedule", "Filter day", "Open subject"] },
+    { id: "student-attendance", label: "Attendance", icon: CalendarDays, status: "View", description: "View my attendance and percentage.", reads: ["Attendance"], writes: [], actions: ["View subject %", "Review shortage", "Download attendance"] },
+    { id: "student-marks", label: "Marks / Report", icon: BookOpen, status: "View", description: "View my grades and report card.", reads: ["Mark"], writes: [], actions: ["View grades", "Open report card", "Download report"] },
+    { id: "student-material", label: "Notes / Material", icon: BookOpen, status: "Download", description: "Download study material by subject.", reads: ["Material"], writes: [], actions: ["Browse notes", "Download material", "Filter subject"] },
+    { id: "student-assignments", label: "Assignments", icon: WalletCards, status: "Phase 2", description: "View and submit assignments.", reads: ["Assignment"], writes: ["Assignment submission"], actions: ["View assignment", "Submit work", "Track status"] },
+    { id: "student-notices", label: "Notices & Events", icon: Megaphone, status: "Relevant", description: "See notices and events relevant to me.", reads: ["Notice", "Event"], writes: [], actions: ["Read notice", "Open event", "Save reminder"] },
+    { id: "student-fees", label: "Fees", icon: CreditCard, status: "Read-only", description: "View my fee status.", reads: ["FeeRecord"], writes: [], actions: ["View dues", "View paid items", "Download receipt"] },
+    { id: "student-doubts-live", label: "Doubts / Live", icon: PlayCircle, status: "Phase 2", description: "Ask a doubt and join live classes.", reads: ["Doubt", "Live session"], writes: ["Doubt"], actions: ["Ask doubt", "Join live", "View answer"] },
+    { id: "time-capsule", label: "Time Capsule", icon: Network, status: "Phase 3", description: "Lifelong profile carried forward through memberships.", reads: ["Person", "Membership"], writes: ["Lifelong milestones"], actions: ["View timeline", "Add milestone", "Carry forward identity"] }
+  ],
+  parent: [
+    { id: "child-attendance", label: "Child Attendance", icon: CalendarDays, status: "School", description: "View attendance for linked children.", reads: ["Child Attendance"], writes: [], actions: ["View attendance", "Check shortage", "Download summary"] },
+    { id: "child-marks", label: "Child Marks", icon: BookOpen, status: "School", description: "Review marks and academic progress for linked children.", reads: ["Child Mark"], writes: [], actions: ["View marks", "Open report", "Compare exams"] },
+    { id: "parent-notices", label: "Notices", icon: Megaphone, status: "Relevant", description: "Read school notices relevant to the linked child.", reads: ["Notice"], writes: [], actions: ["Read notice", "Acknowledge", "Save reminder"] },
+    { id: "parent-fees", label: "Fees", icon: CreditCard, status: "View", description: "View linked child fee status and reminders.", reads: ["FeeRecord"], writes: [], actions: ["View dues", "View paid items", "Download receipt"] },
+    { id: "message-teacher", label: "Message Teacher", icon: Users, status: "School", description: "Message the linked child's teacher.", reads: ["Teacher Membership"], writes: ["Message"], actions: ["Choose teacher", "Write message", "Send"] }
+  ]
+};
+
+const formatMoney = (value) => new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR", maximumFractionDigits: 0 }).format(value || 0);
+
+function initialsFor(name) {
+  return String(name || "User")
+    .split(" ")
+    .filter(Boolean)
+    .map((part) => part[0])
+    .join("")
+    .slice(0, 2)
+    .toUpperCase() || "U";
+}
+
+function createAccountProfile(user, activeRole, institution) {
+  const roleLabel = activeRole ? activeRole.replace("-", " ") : "user";
+  const institutionName = institution?.name || user.memberships?.[0]?.institutionId || "Apna Gurukul";
+
+  return {
+    identity: {
+      id: user.identityId || user.id,
+      institutionId: institution?.id || user.memberships?.[0]?.institutionId,
+      name: user.name,
+      roles: [activeRole || user.memberships?.[0]?.role || "user"],
+      avatar: initialsFor(user.name),
+      course: institutionName,
+      section: roleLabel,
+      year: "Account",
+      usn: user.email,
+      origin: "Logged-in account",
+      attendance: 0,
+      marksAverage: 0,
+      feeDue: 0,
+      status: "active",
+      guardian: null,
+      timeline: [
+        { year: "Now", title: `${user.name} is signed in as ${roleLabel}`, type: "account" },
+        { year: "Role", title: `${institutionName} / ${roleLabel}`, type: "membership" }
+      ],
+      skills: []
+    },
+    attendance: [],
+    marks: [],
+    fees: [],
+    doubts: [],
+    isAccountFallback: true
+  };
+}
+
+function App() {
+  const [config, setConfig] = useState(null);
+  const [institutionId, setInstitutionId] = useState("cmr-engg");
+  const [role, setRole] = useState("management");
+  const [view, setView] = useState("dashboard");
+  const [session, setSession] = useState(null);
+  const [authMode, setAuthMode] = useState("login");
+  const [authError, setAuthError] = useState("");
+  const [dashboard, setDashboard] = useState(null);
+  const [learning, setLearning] = useState(null);
+  const [publicSite, setPublicSite] = useState(null);
+  const [query, setQuery] = useState("");
+  const [results, setResults] = useState([]);
+  const [profile, setProfile] = useState(null);
+
+  useEffect(() => {
+    loadConfig().then(async (data) => {
+      setConfig(data);
+      const token = localStorage.getItem("ag_token");
+      if (!token) return;
+      try {
+        const me = await loadMe(token);
+        applySession(me.user, token);
+      } catch {
+        localStorage.removeItem("ag_token");
+      }
+    });
+  }, []);
+
+  useEffect(() => {
+    loadDashboard(institutionId).then(setDashboard);
+    loadLearning(institutionId).then(setLearning);
+    loadPublicSite(institutionId).then(setPublicSite).catch(() => setPublicSite(null));
+    searchAll("", institutionId).then((data) => setResults(data.results));
+  }, [institutionId]);
+
+  const institution = dashboard?.institution || config?.institutions?.find((item) => item.id === institutionId);
+  const roleNav = roleModules[role] || [];
+  const availableNav = [
+    ...nav.filter((item) => item.id === "dashboard").filter((item) => item.roles.includes(role)),
+    ...roleNav.map((item) => ({ ...item, id: `module:${item.id}` })),
+    ...nav.filter((item) => item.id === "permissions").filter((item) => item.roles.includes(role))
+  ];
+  const roleMeta = config?.roles?.find((item) => item.id === role);
+  const themeStyle = useMemo(
+    () => ({
+      "--primary": institution?.theme?.primary || "#245E5B",
+      "--accent": institution?.theme?.accent || "#E8702A"
+    }),
+    [institution]
+  );
+
+  useEffect(() => {
+    if (!session) {
+      setProfile(null);
+      return;
+    }
+
+    let ignore = false;
+    const accountProfile = () => createAccountProfile(session.user, role, institution);
+
+    async function loadSignedInProfile() {
+      if (!session.user.identityId) {
+        setProfile(accountProfile());
+        return;
+      }
+
+      try {
+        const data = await loadProfile(session.user.identityId);
+        if (ignore) return;
+        const isLoggedInUsersIdentity = data.identity.name === session.user.name;
+        setProfile(isLoggedInUsersIdentity ? data : accountProfile());
+      } catch {
+        if (!ignore) setProfile(accountProfile());
+      }
+    }
+
+    loadSignedInProfile();
+    return () => {
+      ignore = true;
+    };
+  }, [session, role, institution]);
+
+  async function runSearch(nextQuery = query) {
+    setQuery(nextQuery);
+    const data = await searchAll(nextQuery, institutionId);
+    setResults(data.results);
+    setView("search");
+  }
+
+  async function openProfile(id) {
+    const data = await loadProfile(id);
+    setProfile(data);
+    setView("profile");
+  }
+
+  function applySession(user, token) {
+    const membership = user.memberships?.[0] || { institutionId: "cmr-engg", role: "student" };
+    localStorage.setItem("ag_token", token);
+    setSession({ token, user });
+    setInstitutionId(membership.institutionId);
+    setRole(membership.role);
+    setView("dashboard");
+  }
+
+  async function handleAuth(payload) {
+    setAuthError("");
+    try {
+      const result = authMode === "login" ? await login(payload.email, payload.password) : await register(payload);
+      applySession(result.user, result.token);
+    } catch (error) {
+      setAuthError(error.response?.data?.message || "Authentication failed");
+    }
+  }
+
+  function signOut() {
+    localStorage.removeItem("ag_token");
+    setSession(null);
+    setView("dashboard");
+    setAuthMode("login");
+  }
+
+  if (!config) {
+    return <div className="boot">Loading Apna Gurukul...</div>;
+  }
+
+  if (!session) {
+    return <AuthPage config={config} mode={authMode} setMode={setAuthMode} onSubmit={handleAuth} error={authError} />;
+  }
+
+  if (!dashboard) {
+    return <div className="boot">Loading Apna Gurukul...</div>;
+  }
+
+  return (
+    <main className="app" style={themeStyle}>
+      <aside className="sidebar">
+        <div className="brand">
+          <span>AG</span>
+          <div>
+            <strong>Apna Gurukul</strong>
+            <small>One app for all</small>
+          </div>
+        </div>
+        <div className="control">
+          <label>Institution</label>
+          <select value={institutionId} onChange={(event) => {
+            const membership = session.user.memberships.find((item) => item.institutionId === event.target.value) || session.user.memberships[0];
+            setInstitutionId(membership.institutionId);
+            setRole(membership.role);
+            setView("dashboard");
+          }}>
+            {config.institutions
+              .filter((item) => role === "super-admin" || session.user.memberships.some((membership) => membership.institutionId === item.id))
+              .map((item) => (
+              <option value={item.id} key={item.id}>
+                {item.name}
+              </option>
+            ))}
+          </select>
+        </div>
+        <div className="role-grid">
+          {session.user.memberships.map((membership) => {
+            const item = config.roles.find((roleItem) => roleItem.id === membership.role);
+            return (
+            <button className={role === membership.role && institutionId === membership.institutionId ? "active" : ""} onClick={() => {
+              setInstitutionId(membership.institutionId);
+              setRole(membership.role);
+              setView("dashboard");
+            }} key={`${membership.institutionId}-${membership.role}`}>
+              {item?.label || membership.role}
+            </button>
+          );})}
+        </div>
+        <div className="signed-user">
+          <span className="avatar">{initialsFor(session.user.name)}</span>
+          <div>
+            <strong>{session.user.name}</strong>
+            <small>{roleMeta?.label}</small>
+          </div>
+        </div>
+        <nav>
+          {availableNav.map((item) => {
+            const Icon = item.icon;
+            return (
+              <button className={view === item.id ? "active" : ""} onClick={() => setView(item.id)} key={item.id}>
+                <Icon size={18} />
+                {item.label}
+              </button>
+            );
+          })}
+        </nav>
+        <button className="signout" onClick={signOut}><LogOut size={17} /> Sign out</button>
+      </aside>
+
+      <section className="workspace">
+        <header className="topbar">
+          <div>
+            <p>{institution?.group} / {institution?.type}</p>
+            <h1>{institution?.name}</h1>
+          </div>
+          <div className="global-search">
+            <Search size={18} />
+            <input value={query} onChange={(event) => setQuery(event.target.value)} onKeyDown={(event) => event.key === "Enter" && runSearch()} placeholder="Search student, USN, branch, faculty..." />
+            <button onClick={() => runSearch()}>Search</button>
+          </div>
+          <button className="icon-button" aria-label="Notifications"><Bell size={19} /></button>
+        </header>
+
+        {view === "dashboard" && <Dashboard dashboard={dashboard} profile={profile} user={session.user} institution={institution} role={role} roleMeta={roleMeta} />}
+        {view === "search" && <SearchView results={results} query={query} onOpenProfile={openProfile} />}
+        {view === "profile" && <ProfileView profile={profile} />}
+        {view.startsWith("module:") && <ModuleView module={roleNav.find((item) => `module:${item.id}` === view)} profile={profile} dashboard={dashboard} learning={learning} user={session.user} institution={institution} role={role} />}
+        {view === "learning" && <LearningView learning={learning} />}
+        {view === "academics" && <AcademicsView profile={profile} dashboard={dashboard} user={session.user} institution={institution} roleMeta={roleMeta} />}
+        {view === "fees" && <FeesView profile={profile} user={session.user} />}
+        {view === "live" && <LiveView learning={learning} />}
+        {view === "public" && <PublicSiteView publicSite={publicSite} />}
+        {view === "growth" && <GrowthView dashboard={dashboard} />}
+        {view === "permissions" && <PermissionsView roles={config.roles} currentRole={role} user={session.user} institution={institution} />}
+      </section>
+    </main>
+  );
+}
+
+function AuthPage({ config, mode, setMode, onSubmit, error }) {
+  const [form, setForm] = useState({
+    name: "",
+    email: "admin@cmr.test",
+    password: "password123",
+    role: "management",
+    institutionId: "cmr-engg"
+  });
+  const isRegister = mode === "register";
+
+  function update(field, value) {
+    setForm((current) => ({ ...current, [field]: value }));
+  }
+
+  return (
+    <main className="auth-shell">
+      <section className="auth-art">
+        <span className="eyebrow">Apna Gurukul access control</span>
+        <h1>One identity can be student here, parent elsewhere, alumni forever.</h1>
+        <p>V1 now starts with authenticated access and role-scoped navigation for Super Admin, Management, Teacher, Student, and Parent.</p>
+        <div className="demo-logins">
+          {[
+            ["Super Admin", "super@apnagurukul.test"],
+            ["Management", "admin@cmr.test"],
+            ["Teacher", "teacher@cmr.test"],
+            ["Student", "student@cmr.test"],
+            ["Parent", "parent@cmr.test"]
+          ].map(([label, email]) => (
+            <button key={email} onClick={() => {
+              setMode("login");
+              setForm((current) => ({ ...current, email, password: "password123" }));
+            }}>
+              <strong>{label}</strong>
+              <small>{email}</small>
+            </button>
+          ))}
+        </div>
+      </section>
+      <section className="auth-card">
+        <div className="auth-tabs">
+          <button className={!isRegister ? "active" : ""} onClick={() => setMode("login")}><LockKeyhole size={16} /> Login</button>
+          <button className={isRegister ? "active" : ""} onClick={() => setMode("register")}><UserPlus size={16} /> Register</button>
+        </div>
+        <form onSubmit={(event) => {
+          event.preventDefault();
+          onSubmit(form);
+        }}>
+          {isRegister && (
+            <label>
+              Full name
+              <input value={form.name} onChange={(event) => update("name", event.target.value)} placeholder="Your name" />
+            </label>
+          )}
+          <label>
+            Email
+            <input type="email" value={form.email} onChange={(event) => update("email", event.target.value)} />
+          </label>
+          <label>
+            Password
+            <input type="password" value={form.password} onChange={(event) => update("password", event.target.value)} />
+          </label>
+          {isRegister && (
+            <div className="auth-grid">
+              <label>
+                Institution
+                <select value={form.institutionId} onChange={(event) => update("institutionId", event.target.value)}>
+                  {config.institutions.map((item) => <option value={item.id} key={item.id}>{item.name}</option>)}
+                </select>
+              </label>
+              <label>
+                Role
+                <select value={form.role} onChange={(event) => update("role", event.target.value)}>
+                  {config.roles.map((item) => <option value={item.id} key={item.id}>{item.label}</option>)}
+                </select>
+              </label>
+            </div>
+          )}
+          {error && <div className="auth-error">{error}</div>}
+          <button className="auth-submit">{isRegister ? "Create account" : "Sign in"}</button>
+        </form>
+      </section>
+    </main>
+  );
+}
+
+function Dashboard({ dashboard, profile, user, institution, role, roleMeta }) {
+  const identity = profile?.identity;
+  const hasAcademicRecords = profile && !profile.isAccountFallback;
+  const displayName = identity?.name || user.name;
+  const feeDue = profile?.fees?.reduce((sum, item) => item.status === "paid" ? sum : sum + (item.amount || 0), 0) || 0;
+  const cards = hasAcademicRecords
+    ? [
+        ["Attendance", `${identity.attendance}%`, CalendarDays],
+        ["Marks average", `${identity.marksAverage}%`, BookOpen],
+        ["Fee due", formatMoney(feeDue), CreditCard],
+        ["Academic ID", identity.usn, GraduationCap]
+      ]
+    : [
+        ["Account", "Active", Users],
+        ["Role", roleMeta?.label || "User", ShieldCheck],
+        ["Institution", institution?.name || "Assigned", Building2],
+        ["Linked student", user.childIdentityIds?.length ? `${user.childIdentityIds.length}` : "None", Network]
+      ];
+  const accountRows = hasAcademicRecords
+    ? [
+        `${displayName} / ${identity.course} / ${identity.section}`,
+        `${profile.attendance.length} attendance records`,
+        `${profile.marks.length} mark records`,
+        `${profile.fees.length} fee records`
+      ]
+    : [
+        `${user.name} is signed in as ${roleMeta?.label || "User"}`,
+        `${institution?.name || "Institution"} / ${user.email}`,
+        "No student academic identity is linked to this account"
+      ];
+
+  return (
+    <div className="stack">
+      <section className="hero-panel">
+        <div>
+          <span className="eyebrow">{roleMeta?.label || "User"} dashboard</span>
+          <h2>Welcome, {displayName}.</h2>
+          <p>{hasAcademicRecords ? `${identity.course} / ${identity.section} / ${identity.usn}` : `Your ${institution?.name || "Apna Gurukul"} account is active. Academic records will appear here after a student identity is linked.`}</p>
+        </div>
+        <div className="proof">
+          <strong>{initialsFor(displayName)}</strong>
+          <span>{institution?.name || "Apna Gurukul"}</span>
+        </div>
+      </section>
+
+      <section className="metric-grid">
+        {cards.map(([label, value, Icon]) => (
+          <article className="metric" key={label}>
+            <Icon size={20} />
+            <span>{label}</span>
+            <strong>{value}</strong>
+          </article>
+        ))}
+      </section>
+
+      <section className="two-col">
+        <div className="panel">
+          <PanelTitle icon={Megaphone} title={`Updates for ${displayName}`} />
+          {dashboard.posts.length ? dashboard.posts.map((post) => (
+            <article className="feed-card" key={post.id}>
+              <span>{post.tag}</span>
+              <h3>{post.title}</h3>
+              <p>{post.body}</p>
+              <small>{post.author} / {post.reactions} reactions / {post.comments} comments</small>
+            </article>
+          )) : <DataBlock title="No updates" rows={[]} emptyText={`No updates are available for ${institution?.name || "this institution"} right now.`} />}
+        </div>
+        <div className="panel">
+          <PanelTitle icon={ShieldCheck} title="Account Summary" />
+          <DataBlock title={displayName} rows={accountRows} />
+        </div>
+      </section>
+    </div>
+  );
+}
+
+function SearchView({ results, query, onOpenProfile }) {
+  return (
+    <section className="panel">
+      <PanelTitle icon={Search} title="Universal Search" />
+      <p className="subtle">{query ? `Showing matches for "${query}"` : "Browse all identities and institutions scoped to the selected tenant."}</p>
+      <div className="result-list">
+        {results.map((item) => (
+          <button className="result-row" key={`${item.resultType}-${item.id || item.domain}`} onClick={() => item.resultType !== "institution" && onOpenProfile(item.id)}>
+            <span className="avatar">{item.avatar || item.name?.slice(0, 2) || "IN"}</span>
+            <div>
+              <strong>{item.name}</strong>
+              <small>{item.resultType === "institution" ? `${item.group} / ${item.domain}` : `${item.usn} / ${item.course} / ${item.section}`}</small>
+            </div>
+            <em>{item.resultType}</em>
+          </button>
+        ))}
+      </div>
+    </section>
+  );
+}
+
+function ProfileView({ profile }) {
+  if (!profile) return null;
+  const { identity } = profile;
+  const hasAcademicRecords = !profile.isAccountFallback;
+  return (
+    <div className="two-col wide-left">
+      <section className="panel identity-card">
+        <div className="identity-head">
+          <span className="big-avatar">{identity.avatar}</span>
+          <div>
+            <h2>{identity.name}</h2>
+            <p>{identity.usn} / {identity.course} / {identity.section}</p>
+            <div className="chips">{identity.roles.map((role) => <span key={role}>{role}</span>)}</div>
+          </div>
+        </div>
+        <div className="mini-metrics">
+          <span><strong>{hasAcademicRecords ? `${identity.attendance}%` : "N/A"}</strong> Attendance</span>
+          <span><strong>{hasAcademicRecords ? `${identity.marksAverage}%` : "N/A"}</strong> Marks</span>
+          <span><strong>{hasAcademicRecords ? formatMoney(identity.feeDue) : "N/A"}</strong> Due</span>
+        </div>
+        <h3>Time Capsule</h3>
+        <div className="timeline">
+          {identity.timeline.map((item) => (
+            <div className="time-item" key={`${item.year}-${item.title}`}>
+              <b>{item.year}</b>
+              <span>{item.title}</span>
+            </div>
+          ))}
+        </div>
+      </section>
+      <section className="panel">
+        <PanelTitle icon={BookOpen} title="360 Record" />
+        <DataBlock title="Attendance" rows={profile.attendance.map((item) => `${item.subject}: ${Math.round((item.present / item.total) * 100)}%`)} emptyText="No attendance records for this account." />
+        <DataBlock title="Marks" rows={profile.marks.map((item) => `${item.subject}: ${item.score}/${item.max} (${item.exam})`)} emptyText="No mark records for this account." />
+        <DataBlock title="Fees" rows={profile.fees.map((item) => `${item.title}: ${item.status} / ${formatMoney(item.amount)}`)} emptyText="No fee records for this account." />
+      </section>
+    </div>
+  );
+}
+
+function moduleRecords(module, { dashboard, profile, learning, user, institution, role }) {
+  const identity = profile?.identity;
+  const hasAcademicRecords = profile && !profile.isAccountFallback;
+  const common = {
+    institution: [
+      `Institution: ${institution?.name || "Not selected"}`,
+      `Type: ${institution?.type || "Not set"}`,
+      `Active account: ${user.name} (${role})`
+    ],
+    profile: [
+      `Name: ${identity?.name || user.name}`,
+      `Identifier: ${identity?.usn || user.email}`,
+      `Membership: ${institution?.name || "Institution"} / ${role}`
+    ]
+  };
+
+  if (module.id.includes("attendance")) {
+    return hasAcademicRecords ? profile.attendance.map((item) => `${item.subject}: ${Math.round((item.present / item.total) * 100)}%`) : [`No linked attendance records for ${user.name}.`];
+  }
+  if (module.id.includes("marks") || module.id.includes("grades")) {
+    return hasAcademicRecords ? profile.marks.map((item) => `${item.subject}: ${item.score}/${item.max} (${item.exam})`) : [`No linked marks for ${user.name}.`];
+  }
+  if (module.id.includes("fee")) {
+    return hasAcademicRecords ? profile.fees.map((item) => `${item.title}: ${formatMoney(item.amount)} / ${item.status}`) : [`No linked fee records for ${user.name}.`];
+  }
+  if (module.id.includes("notice") || module.id.includes("announcement")) {
+    return dashboard.posts.length ? dashboard.posts.map((post) => `${post.title}: ${post.body}`) : [`No notices for ${institution?.name || "this institution"}.`];
+  }
+  if (module.id.includes("event")) {
+    return dashboard.posts.filter((post) => post.tag === "Event").map((post) => post.title);
+  }
+  if (module.id.includes("material") || module.id.includes("notes")) {
+    return learning?.notes?.map((item) => `${item.subject}: ${item.title}`) || [];
+  }
+  if (module.id.includes("doubt")) {
+    return learning?.doubts?.map((item) => `${item.subject}: ${item.question}`) || [];
+  }
+  if (module.id.includes("live")) {
+    return learning?.liveClasses?.map((item) => `${item.title}: ${item.status}`) || [];
+  }
+  if (module.id.includes("people") || module.id.includes("students") || module.id.includes("classes")) {
+    return [
+      `Students: ${dashboard.metrics.activeUsers}`,
+      `Attendance average: ${dashboard.metrics.attendanceAverage}%`,
+      `Open doubts: ${dashboard.metrics.openDoubts || 0}`
+    ];
+  }
+  if (module.id.includes("dashboard") || module.id.includes("reports") || module.id.includes("exports")) {
+    return [
+      `Active identities: ${dashboard.metrics.activeUsers}`,
+      `Attendance average: ${dashboard.metrics.attendanceAverage}%`,
+      `Visible fee due: ${formatMoney(dashboard.metrics.feeDue)}`
+    ];
+  }
+  if (module.id.includes("profile")) return common.profile;
+  return common.institution;
+}
+
+function ModuleView({ module, profile, dashboard, learning, user, institution, role }) {
+  if (!module) return <section className="panel">Module not found.</section>;
+  const Icon = module.icon;
+  const records = moduleRecords(module, { dashboard, profile, learning, user, institution, role });
+  const writes = module.writes?.length ? module.writes : ["Read-only"];
+
+  return (
+    <section className="panel module-screen">
+      <div className="module-screen-head">
+        <div>
+          <PanelTitle icon={Icon} title={module.label} />
+          <p className="subtle">{module.description}</p>
+        </div>
+        <span className={module.status === "Restricted" ? "module-status restricted" : "module-status"}>{module.status}</span>
+      </div>
+      <div className="action-row">
+        {module.actions.map((action) => <button key={action}>{action}</button>)}
+      </div>
+      <div className="board-grid">
+        <DataBlock title="Current Screen Data" rows={records} emptyText="No records available for this module yet." />
+        <DataBlock title="Reads From" rows={module.reads} />
+        <DataBlock title="Writes To" rows={writes} />
+      </div>
+    </section>
+  );
+}
+
+function LearningView({ learning }) {
+  return (
+    <div className="two-col">
+      <section className="panel">
+        <PanelTitle icon={Bot} title="AI Study Buddy" />
+        <div className="ai-answer">
+          <Sparkles size={19} />
+          <p>{learning?.aiSample.answer}</p>
+          <small>{learning?.aiSample.citations.join(" / ")}</small>
+        </div>
+        <h3>Doubt Solver</h3>
+        {learning?.doubts.map((item) => (
+          <article className="feed-card" key={item.id}>
+            <span>{item.status}</span>
+            <h3>{item.question}</h3>
+            <p>{item.answer || "Awaiting faculty answer"}</p>
+            <small>{item.subject} / {item.askedBy}</small>
+          </article>
+        ))}
+      </section>
+      <section className="panel">
+        <PanelTitle icon={BookOpen} title="Notes Vault" />
+        {learning?.notes.map((item) => (
+          <div className="list-line" key={item.id}>
+            <strong>{item.title}</strong>
+            <small>{item.subject} / {item.uploadedBy} / {item.chunks} AI chunks</small>
+          </div>
+        ))}
+      </section>
+    </div>
+  );
+}
+
+function AcademicsView({ profile, dashboard, user, institution, roleMeta }) {
+  const identity = profile?.identity;
+  const hasAcademicRecords = profile && !profile.isAccountFallback;
+  const learnerName = identity?.name || user.name;
+  const attendanceRows = profile?.attendance?.map((item) => `${item.subject}: ${Math.round((item.present / item.total) * 100)}%`) || [];
+  const marksRows = profile?.marks?.map((item) => `${item.subject}: ${item.score}/${item.max} (${item.exam})`) || [];
+  const timetableRows = hasAcademicRecords
+    ? [
+        `${learnerName} / ${identity.usn}`,
+        `${identity.course} / ${identity.section}`,
+        `${identity.year} academic profile`
+      ]
+    : [];
+  const reportRows = hasAcademicRecords
+    ? [
+        `${learnerName} attendance summary: ${identity.attendance}%`,
+        `${learnerName} marks average: ${identity.marksAverage}%`,
+        `Institution attendance average ${dashboard.metrics.attendanceAverage}%`
+      ]
+    : [
+        `${user.name} is signed in as ${roleMeta?.label || "User"}`,
+        `${institution?.name || "Institution"} account: ${user.email}`
+      ];
+
+  return (
+    <section className="panel">
+      <PanelTitle icon={BookOpen} title="Academics" />
+      <div className="board-grid">
+        <DataBlock title="Timetable" rows={timetableRows} emptyText={`No timetable is linked to ${learnerName}.`} />
+        <DataBlock title="Assignments" rows={[...attendanceRows, ...marksRows]} emptyText={`No assignments or academic records are linked to ${learnerName}.`} />
+        <DataBlock title="Reports" rows={reportRows} />
+      </div>
+    </section>
+  );
+}
+
+function FeesView({ profile, user }) {
+  const identity = profile?.identity;
+  const learnerName = identity?.name || user.name;
+  const feeRows = profile?.fees?.map((item) => `${item.title}: ${formatMoney(item.amount)} / ${item.status}`) || [];
+  const userDue = profile?.fees?.reduce((sum, item) => item.status === "paid" ? sum : sum + (item.amount || 0), 0) || 0;
+
+  return (
+    <section className="panel">
+      <PanelTitle icon={CreditCard} title="Fees & Recovery" />
+      <div className="fee-strip">
+        <strong>{formatMoney(userDue)}</strong>
+        <span>{learnerName} visible outstanding</span>
+        <button>Send reminders</button>
+      </div>
+      <DataBlock title={`${learnerName} fee status`} rows={feeRows} emptyText={`No fee records are linked to ${learnerName}.`} />
+    </section>
+  );
+}
+
+function LiveView({ learning }) {
+  return (
+    <section className="panel">
+      <PanelTitle icon={PlayCircle} title="Live Classes" />
+      <div className="live-grid">
+        {learning?.liveClasses.map((item) => (
+          <article className="live-card" key={item.id}>
+            <PlayCircle size={42} />
+            <h3>{item.title}</h3>
+            <p>{item.host}</p>
+            <span>{item.status} / {item.viewers} viewers</span>
+          </article>
+        ))}
+      </div>
+    </section>
+  );
+}
+
+function PublicSiteView({ publicSite }) {
+  if (!publicSite) return <section className="panel">No public site data for this institution.</section>;
+  const { institution } = publicSite;
+  return (
+    <section className="public-site" style={{ "--site": institution.theme.primary }}>
+      <div className="site-nav">
+        <strong>{institution.name}</strong>
+        <span>{institution.domain}</span>
+      </div>
+      <div className="site-hero">
+        <p>Powered by Apna Gurukul public website engine</p>
+        <h2>Shaping learners, leaders, and lifelong alumni.</h2>
+        <button>Apply Now</button>
+      </div>
+      <div className="site-stats">
+        <span><b>{institution.stats.students.toLocaleString("en-IN")}+</b> Students</span>
+        <span><b>{institution.stats.faculty}</b> Faculty</span>
+        <span><b>{institution.stats.years}</b> Years</span>
+      </div>
+      <div className="program-row">{institution.programs.map((item) => <span key={item}>{item}</span>)}</div>
+    </section>
+  );
+}
+
+function GrowthView({ dashboard }) {
+  return (
+    <div className="two-col">
+      <section className="panel">
+        <PanelTitle icon={WalletCards} title="Pricing" />
+        {dashboard.plans.map((plan) => (
+          <article className="plan" key={plan.name}>
+            <strong>{plan.name}</strong>
+            <span>{plan.price ? `₹${plan.price}/student/year` : "Custom"}</span>
+            <p>{plan.includes}</p>
+          </article>
+        ))}
+      </section>
+      <section className="panel">
+        <PanelTitle icon={Network} title="Dense, Then Wide" />
+        <ul className="clean-list">
+          <li>Start with one section pilot, live in a week.</li>
+          <li>Measure attendance checks, AI questions, fees recovered, and parent engagement.</li>
+          <li>Expand to same trust: school to PU to degree using warm-join identity.</li>
+          <li>Use proof numbers for nearby city-cluster sales.</li>
+        </ul>
+      </section>
+    </div>
+  );
+}
+
+function PermissionsView({ roles, currentRole, user, institution }) {
+  const activeRole = roles.find((role) => role.id === currentRole);
+  const visibleRoles = activeRole ? [activeRole] : [];
+
+  return (
+    <section className="panel">
+      <PanelTitle icon={ShieldCheck} title="Roles & Permissions" />
+      <p className="subtle">{user.name} is signed in as {activeRole?.label || currentRole} for {institution?.name || "this institution"}.</p>
+      <div className="permission-grid permission-grid-single">
+        {visibleRoles.map((role) => (
+          <article className={`permission-card ${currentRole === role.id ? "active" : ""}`} key={role.id}>
+            <h3>{role.label}</h3>
+            <div>
+              <strong>Can do</strong>
+              {role.can.map((item) => <p key={item}>{item}</p>)}
+            </div>
+            <div>
+              <strong>Cannot do</strong>
+              {role.cannot.map((item) => <p key={item}>{item}</p>)}
+            </div>
+          </article>
+        ))}
+      </div>
+    </section>
+  );
+}
+
+function PanelTitle({ icon: Icon, title }) {
+  return <div className="panel-title"><Icon size={18} /><h2>{title}</h2></div>;
+}
+
+function DataBlock({ title, rows = [], emptyText = "No records found." }) {
+  return (
+    <div className="data-block">
+      <h3>{title}</h3>
+      {rows.length ? rows.map((row) => <p key={row}>{row}</p>) : <p>{emptyText}</p>}
+    </div>
+  );
+}
+
+createRoot(document.getElementById("root")).render(<App />);
