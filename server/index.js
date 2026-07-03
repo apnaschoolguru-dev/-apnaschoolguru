@@ -29,5 +29,6 @@ app.get(/.*/, (req, res) => {
 });
 
 app.listen(port, () => {
-  console.log(`Apna Gurukul API running on http://localhost:${port}`);
+  console.log(`Apna Gurukul app: http://localhost:${process.env.CLIENT_PORT || 5173}`);
+  console.log(`Apna Gurukul API: http://localhost:${port}/api/health`);
 });

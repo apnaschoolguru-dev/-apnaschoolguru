@@ -9,6 +9,7 @@
     "server:dev": "nodemon server/index.js",
     "client:dev": "vite --host 0.0.0.0 --port 5173 client",
     "build": "vite build client",
+    "postbuild": "node scripts/print-localhost.js",
     "start": "node server/index.js",
     "seed": "node server/seed.js"
   },
