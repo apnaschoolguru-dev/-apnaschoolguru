@@ -369,79 +369,324 @@ function AuthPage({ config, mode, setMode, onSubmit, error }) {
     role: "management",
     institutionId: "cmr-engg"
   });
+  const [activeRole, setActiveRole] = useState("student");
   const isRegister = mode === "register";
+  const demoUsers = [
+    ["Super Admin", "super@apnagurukul.test"],
+    ["Management", "admin@cmr.test"],
+    ["Teacher", "teacher@cmr.test"],
+    ["Student", "student@cmr.test"],
+    ["Parent", "parent@cmr.test"]
+  ];
+  const roles = {
+    student: {
+      title: "A campus in every pocket.",
+      copy: "Students and parents get timetable, attendance, marks, AI help, events, and the same lifelong identity as they move through the group.",
+      initials: "AR",
+      name: "Ananya Rao",
+      meta: "Class 10 / CBSE / AG-2016-08421",
+      stats: [["94%", "Attendance"], ["A1", "Last Term"], ["3", "Events"]]
+    },
+    teacher: {
+      title: "Less admin. More teaching.",
+      copy: "Teachers mark attendance in seconds, publish notes, answer doubts, and see a learner's full journey instead of only this year's slice.",
+      initials: "SK",
+      name: "Suresh Kumar",
+      meta: "Mathematics / Class 9 and 10",
+      stats: [["4", "Classes"], ["142", "Students"], ["2m", "Attendance"]]
+    },
+    mgmt: {
+      title: "Your whole group, one glance.",
+      copy: "Principals and trustees see group-level movement, engagement, attendance, retention, and campus health without spreadsheet stitching.",
+      initials: "RT",
+      name: "Rainbow Education Trust",
+      meta: "6 institutions / Group view",
+      stats: [["6", "Campuses"], ["11.2k", "Students"], ["96%", "Retention"]]
+    }
+  };
 
   function update(field, value) {
     setForm((current) => ({ ...current, [field]: value }));
   }
 
+  useEffect(() => {
+    const revealItems = document.querySelectorAll(".landing .rv");
+    const observer = new IntersectionObserver((entries) => {
+      entries.forEach((entry) => {
+        if (entry.isIntersecting) {
+          entry.target.classList.add("on");
+          observer.unobserve(entry.target);
+        }
+      });
+    }, { threshold: 0.12 });
+
+    revealItems.forEach((item) => observer.observe(item));
+    const onScroll = () => document.querySelector(".landing-nav")?.classList.toggle("scrolled", window.scrollY > 30);
+    window.addEventListener("scroll", onScroll, { passive: true });
+    onScroll();
+    return () => {
+      observer.disconnect();
+      window.removeEventListener("scroll", onScroll);
+    };
+  }, []);
+
   return (
-    <main className="auth-shell">
-      <section className="auth-art">
-        <span className="eyebrow">Apna Gurukul access control</span>
-        <h1>One identity can be student here, parent elsewhere, alumni forever.</h1>
-        <p>V1 now starts with authenticated access and role-scoped navigation for Super Admin, Management, Teacher, Student, and Parent.</p>
-        <div className="demo-logins">
-          {[
-            ["Super Admin", "super@apnagurukul.test"],
-            ["Management", "admin@cmr.test"],
-            ["Teacher", "teacher@cmr.test"],
-            ["Student", "student@cmr.test"],
-            ["Parent", "parent@cmr.test"]
-          ].map(([label, email]) => (
-            <button key={email} onClick={() => {
-              setMode("login");
-              setForm((current) => ({ ...current, email, password: "password123" }));
-            }}>
-              <strong>{label}</strong>
-              <small>{email}</small>
-            </button>
-          ))}
+    <main className="landing auth-shell">
+      <nav className="landing-nav">
+        <a className="landing-logo" href="#top"><span>AG</span><b>Apna Gurukul<small>by Zerobees Technologies</small></b></a>
+        <div className="landing-links">
+          <a href="#why">Why</a>
+          <a href="#journey">Journey</a>
+          <a href="#features">Features</a>
+          <a href="#roles">Roles</a>
+          <a href="#login">Login</a>
+          <a className="nav-demo" href="#login"><Sparkles size={15} /> Book a Demo</a>
         </div>
-      </section>
-      <section className="auth-card">
-        <div className="auth-tabs">
-          <button className={!isRegister ? "active" : ""} onClick={() => setMode("login")}><LockKeyhole size={16} /> Login</button>
-          <button className={isRegister ? "active" : ""} onClick={() => setMode("register")}><UserPlus size={16} /> Register</button>
-        </div>
-        <form onSubmit={(event) => {
-          event.preventDefault();
-          onSubmit(form);
-        }}>
-          {isRegister && (
-            <label>
-              Full name
-              <input value={form.name} onChange={(event) => update("name", event.target.value)} placeholder="Your name" />
-            </label>
-          )}
-          <label>
-            Email
-            <input type="email" value={form.email} onChange={(event) => update("email", event.target.value)} />
-          </label>
-          <label>
-            Password
-            <input type="password" value={form.password} onChange={(event) => update("password", event.target.value)} />
-          </label>
-          {isRegister && (
-            <div className="auth-grid">
-              <label>
-                Institution
-                <select value={form.institutionId} onChange={(event) => update("institutionId", event.target.value)}>
-                  {config.institutions.map((item) => <option value={item.id} key={item.id}>{item.name}</option>)}
-                </select>
-              </label>
-              <label>
-                Role
-                <select value={form.role} onChange={(event) => update("role", event.target.value)}>
-                  {config.roles.map((item) => <option value={item.id} key={item.id}>{item.label}</option>)}
-                </select>
-              </label>
+      </nav>
+
+      <header className="landing-hero" id="top">
+        <section className="landing-wrap hero-grid">
+          <div className="hero-copy rv on">
+            <span className="pill"><span /> White-label identity and engagement layer</span>
+            <h1>One Identity. Every Institution. <em>Forever.</em></h1>
+            <p className="tagline">Once a student, always a student.</p>
+            <p className="lead">Apna Gurukul gives every learner one permanent academic identity across schools, PU colleges, degree colleges, universities, and alumni networks, without replacing your ERP.</p>
+            <div className="hero-actions">
+              <a className="landing-btn primary" href="#login">Open Demo</a>
+              <a className="landing-btn ghost" href="#features">Explore Platform</a>
             </div>
-          )}
-          {error && <div className="auth-error">{error}</div>}
-          <button className="auth-submit">{isRegister ? "Create account" : "Sign in"}</button>
-        </form>
+            <div className="hero-trust">
+              <span><ShieldCheck size={17} /> Multi-tenant secure</span>
+              <span><Network size={17} /> ERP-friendly</span>
+              <span><Sparkles size={17} /> AI-ready</span>
+            </div>
+          </div>
+          <div className="hero-visual rv d1 on" aria-hidden="true">
+            <div className="identity-card card-main">
+              <div className="card-band" />
+              <div className="card-avatar">AR</div>
+              <div className="card-body">
+                <b>Ananya Rao</b>
+                <span>AG-2016-08421</span>
+                <div className="mini-journey"><i /><i /><i /><i className="future" /><i className="future" /></div>
+                <small>School / PU / Degree / University / Alumni</small>
+              </div>
+            </div>
+            <div className="identity-card card-back">
+              <div className="card-band teal" />
+              <div className="card-avatar">SK</div>
+              <div className="card-body">
+                <b>Same person. New role.</b>
+                <span>Student to Teacher</span>
+                <div className="mini-journey"><i /><i /><i /><i /></div>
+                <small>Identity never resets</small>
+              </div>
+            </div>
+            <div className="hero-chip chip-a"><GraduationCap size={18} /> Permanent ID</div>
+            <div className="hero-chip chip-b"><Bot size={18} /> AI Study Buddy</div>
+            <div className="hero-chip chip-c"><Building2 size={18} /> Group view</div>
+          </div>
+        </section>
+      </header>
+
+      <div className="trust-strip">
+        <span>Built for education groups like</span>
+        <b>Multi-campus Trusts</b><b>K-12 Groups</b><b>PU Colleges</b><b>Engineering Institutes</b><b>Universities</b>
+      </div>
+
+      <section className="landing-section problem" id="why">
+        <div className="landing-wrap">
+          <span className="kicker rv">The problem</span>
+          <h2 className="landing-h2 rv">Every transfer erases a student. Every campus is an island.</h2>
+          <p className="landing-sub rv">ERPs manage fees and records. Nobody manages the relationship across the whole education group.</p>
+          <div className="problem-grid">
+            {[
+              ["01", "Identity resets every move", "A student moving from your school to your own PU college gets a new ID, a new file, and a blank history."],
+              ["02", "Zero group-level visibility", "Trust leadership cannot see movement, engagement, risk, or performance across campuses in one place."],
+              ["03", "Alumni walk away forever", "Graduation ends the connection instead of starting a lifelong network under your own brand."]
+            ].map(([num, title, copy], index) => (
+              <article className={`bright-card rv d${index}`} key={title}>
+                <strong>{num}</strong>
+                <h3>{title}</h3>
+                <p>{copy}</p>
+              </article>
+            ))}
+          </div>
+          <div className="bridge rv">
+            <h3>Apna Gurukul is the missing layer: <em>identity + engagement</em>, group-wide.</h3>
+            <p>It sits on top of what you already run and connects every learner, parent, teacher, campus, and alum into one living network.</p>
+          </div>
+        </div>
       </section>
+
+      <section className="landing-section journey-section" id="journey">
+        <div className="landing-wrap center">
+          <span className="kicker rv">The core idea</span>
+          <h2 className="landing-h2 rv">One permanentId. Issued once. Kept for life.</h2>
+          <p className="landing-sub rv">It survives grade changes, stream changes, campus transfers, and even role changes.</p>
+          <div className="journey-line rv">
+            {["School", "PU College", "Degree", "University", "Alumni"].map((item, index) => (
+              <div className="journey-node" key={item}>
+                <span>{index + 1}</span>
+                <b>{item}</b>
+                <small>{index === 0 ? "Identity issued" : index === 4 ? "Network for life" : "History follows"}</small>
+              </div>
+            ))}
+          </div>
+          <div className="one-id rv"><LockKeyhole size={18} /> Same ID at every step</div>
+        </div>
+      </section>
+
+      <section className="landing-section features" id="features">
+        <div className="landing-wrap">
+          <span className="kicker rv">The platform</span>
+          <h2 className="landing-h2 rv">Everything a campus needs to feel alive.</h2>
+          <p className="landing-sub rv">One app for students, parents, teachers, and management, white-labelled per institution and connected across your group.</p>
+          <div className="feature-grid">
+            {[
+              [GraduationCap, "Permanent Identity", "Immutable permanentId issued once and reused across institutions and role changes."],
+              [CalendarDays, "Attendance & Marks", "Live attendance, assessments, report cards, and board-aware academic structures."],
+              [Bot, "AI Study Buddy", "A personal learning companion aware of syllabus, board, and performance history."],
+              [Megaphone, "Campus Feed", "Announcements, achievements, events, and moments in one living stream."],
+              [ShieldCheck, "Safe Chat & Locker", "Approval-gated communication and secure document storage with child-safety controls."],
+              [Search, "Universal Search", "Find any student, staff member, class, campus, or record across the group."]
+            ].map(([Icon, title, copy], index) => (
+              <article className={`feature-card rv d${index % 3}`} key={title}>
+                <Icon size={25} />
+                <h3>{title}</h3>
+                <p>{copy}</p>
+              </article>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      <section className="landing-section roles" id="roles">
+        <div className="landing-wrap">
+          <span className="kicker rv">One app, every role</span>
+          <h2 className="landing-h2 rv">Same person, different login, same identity.</h2>
+          <div className="role-tabs rv">
+            <button className={activeRole === "student" ? "active" : ""} onClick={() => setActiveRole("student")}><Users size={17} /> Students & Parents</button>
+            <button className={activeRole === "teacher" ? "active" : ""} onClick={() => setActiveRole("teacher")}><BookOpen size={17} /> Teachers</button>
+            <button className={activeRole === "mgmt" ? "active" : ""} onClick={() => setActiveRole("mgmt")}><Building2 size={17} /> Management</button>
+          </div>
+          <div className="role-panel active rv">
+            <div>
+              <h3>{roles[activeRole].title}</h3>
+              <p>{roles[activeRole].copy}</p>
+              <ul>
+                <li>Scope-based access for every role</li>
+                <li>White-labelled screens per institution</li>
+                <li>Group-wide continuity without data leakage</li>
+              </ul>
+            </div>
+            <div className="role-mock">
+              <div className="rm-head"><span>{roles[activeRole].initials}</span><div><b>{roles[activeRole].name}</b><small>{roles[activeRole].meta}</small></div></div>
+              <i className="w80" /><i className="w60" /><i className="w45" />
+              <div className="rm-stat">{roles[activeRole].stats.map(([value, label]) => <span key={label}><b>{value}</b><small>{label}</small></span>)}</div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section className="landing-section layer">
+        <div className="landing-wrap layer-grid">
+          <div className="layer-stack rv">
+            <div className="top"><Sparkles size={22} /><b>Apna Gurukul<small>Identity / Engagement / Community</small></b></div>
+            <div><Network size={22} /><b>Clean integration layer<small>Data flows both ways</small></b></div>
+            <div className="bottom"><WalletCards size={22} /><b>Your existing ERP<small>Fees, admissions, payroll stay put</small></b></div>
+          </div>
+          <div className="rv d1">
+            <span className="kicker">No rip and replace</span>
+            <h2 className="landing-h2">Keep your ERP. Add the layer it never had.</h2>
+            <p className="landing-sub">Your ERP keeps handling operations. Apna Gurukul handles lifelong identity, engagement, safe community, and group-wide visibility.</p>
+          </div>
+        </div>
+      </section>
+
+      <section className="stats-band">
+        {[
+          ["1", "Permanent ID per learner"],
+          ["4", "Boards: CBSE, ICSE, State, IB"],
+          ["10+", "Modules in one white-label app"],
+          ["Life", "Alumni connection"]
+        ].map(([value, label]) => <div className="stat rv" key={label}><b>{value}</b><span>{label}</span></div>)}
+      </section>
+
+      <section className="landing-section quotes">
+        <div className="landing-wrap">
+          <span className="kicker rv">What leaders tell us</span>
+          <h2 className="landing-h2 rv">Built with campuses, not just for them.</h2>
+          <div className="quote-grid">
+            {[
+              ["GD", "A single identity across our campuses is exactly the gap."],
+              ["PR", "We have an ERP for fees. We need something that makes the community feel connected."],
+              ["TR", "A lifelong alumni network under our own brand changes the whole equation."]
+            ].map(([who, quote], index) => <article className={`quote-card rv d${index}`} key={who}><span>{who}</span><p>{quote}</p></article>)}
+          </div>
+        </div>
+      </section>
+
+      <section className="landing-section faq">
+        <div className="landing-wrap">
+          <span className="kicker rv">Questions, answered</span>
+          <h2 className="landing-h2 rv">Frequently asked.</h2>
+          {[
+            ["Does Apna Gurukul replace our ERP?", "No. It layers identity, engagement, search, community, and lifelong continuity on top of your existing ERP."],
+            ["Can one platform support multiple boards?", "Yes. CBSE, ICSE, State, and IB are configuration choices, not separate products."],
+            ["Is it really our brand on the app?", "Yes. Each institution gets its own name, logo, colors, app experience, and public site."]
+          ].map(([q, a]) => <details className="faq-item rv" key={q}><summary>{q}</summary><p>{a}</p></details>)}
+        </div>
+      </section>
+
+      <section className="landing-section login-section" id="login">
+        <div className="landing-wrap login-grid">
+          <div className="cta-box rv">
+            <h2>Give every learner an identity that outlasts the classroom.</h2>
+            <p>Use a demo login or create an account to enter the working Apna Gurukul app.</p>
+            <div className="demo-logins">
+              {demoUsers.map(([label, email]) => (
+                <button key={email} onClick={() => {
+                  setMode("login");
+                  setForm((current) => ({ ...current, email, password: "password123" }));
+                }}>
+                  <strong>{label}</strong>
+                  <small>{email}</small>
+                </button>
+              ))}
+            </div>
+          </div>
+          <section className="auth-card rv d1">
+            <div className="auth-tabs">
+              <button className={!isRegister ? "active" : ""} onClick={() => setMode("login")}><LockKeyhole size={16} /> Login</button>
+              <button className={isRegister ? "active" : ""} onClick={() => setMode("register")}><UserPlus size={16} /> Register</button>
+            </div>
+            <form onSubmit={(event) => {
+              event.preventDefault();
+              onSubmit(form);
+            }}>
+              {isRegister && <label>Full name<input value={form.name} onChange={(event) => update("name", event.target.value)} placeholder="Your name" /></label>}
+              <label>Email<input type="email" value={form.email} onChange={(event) => update("email", event.target.value)} /></label>
+              <label>Password<input type="password" value={form.password} onChange={(event) => update("password", event.target.value)} /></label>
+              {isRegister && (
+                <div className="auth-grid">
+                  <label>Institution<select value={form.institutionId} onChange={(event) => update("institutionId", event.target.value)}>{config.institutions.map((item) => <option value={item.id} key={item.id}>{item.name}</option>)}</select></label>
+                  <label>Role<select value={form.role} onChange={(event) => update("role", event.target.value)}>{config.roles.map((item) => <option value={item.id} key={item.id}>{item.label}</option>)}</select></label>
+                </div>
+              )}
+              {error && <div className="auth-error">{error}</div>}
+              <button className="auth-submit">{isRegister ? "Create account" : "Sign in"}</button>
+            </form>
+          </section>
+        </div>
+      </section>
+
+      <footer className="landing-footer">
+        <div className="landing-wrap">
+          <b>Apna Gurukul</b>
+          <span>One Identity. Every Institution. Forever.</span>
+        </div>
+      </footer>
     </main>
   );
 }
