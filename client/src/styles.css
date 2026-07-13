@@ -1708,8 +1708,8 @@ button {
 
 .journey-section {
   background:
-    radial-gradient(circle at 20% 5%, rgba(255, 122, 26, 0.22), transparent 28%),
-    linear-gradient(180deg, #fff8e7, #ecfff9);
+    radial-gradient(circle at 16% 0, rgba(255, 122, 26, 0.1), transparent 26%),
+    linear-gradient(180deg, #fffaf1 0%, #fbf7ee 100%);
 }
 
 .center {
@@ -1726,24 +1726,51 @@ button {
   justify-content: center;
 }
 
+.journey-section .kicker {
+  color: #e85d04;
+  letter-spacing: 0.24em;
+}
+
+.journey-section .kicker::before {
+  background: #ff7a1a;
+}
+
+.journey-title {
+  max-width: 1080px;
+  color: #10183f;
+  font-weight: 950;
+}
+
+.journey-title em {
+  color: #df5b0b;
+  font-style: normal;
+}
+
+.journey-section .landing-sub {
+  max-width: 830px;
+  color: #67718a;
+  font-size: 20px;
+  line-height: 1.65;
+}
+
 .journey-line {
   position: relative;
   display: grid;
   grid-template-columns: repeat(5, 1fr);
-  gap: 14px;
-  max-width: 960px;
-  margin: 54px auto 0;
+  gap: 18px;
+  max-width: 1050px;
+  margin: 74px auto 0;
 }
 
 .journey-line::before {
   content: "";
   position: absolute;
-  top: 31px;
-  left: 9%;
-  right: 9%;
-  height: 5px;
+  top: 40px;
+  left: 8%;
+  right: 8%;
+  height: 4px;
   border-radius: 999px;
-  background: linear-gradient(90deg, var(--land-orange), var(--land-teal), var(--land-sky), var(--land-pink));
+  background: linear-gradient(90deg, #d49b5f, #7aa16c, #24989b, #345a7d, #f1a21c);
 }
 
 .journey-node {
@@ -1751,21 +1778,37 @@ button {
   z-index: 1;
   display: grid;
   justify-items: center;
-  gap: 9px;
+  gap: 12px;
 }
 
 .journey-node span {
-  width: 66px;
-  height: 66px;
+  width: 76px;
+  height: 76px;
   display: grid;
   place-items: center;
-  border: 4px solid #fff;
+  border: 3px solid #e7e0d4;
   border-radius: 50%;
-  color: #fff;
-  background: linear-gradient(135deg, var(--land-orange), var(--land-pink));
-  box-shadow: 0 16px 36px rgba(255, 79, 139, 0.25);
+  color: #e85d04;
+  background: #fffefa;
+  box-shadow: 0 16px 32px rgba(16, 24, 63, 0.08);
   font-weight: 950;
   transition: transform 0.24s ease;
+}
+
+.journey-node:nth-child(2) span {
+  color: #2f8cbd;
+}
+
+.journey-node:nth-child(3) span {
+  color: #6d28d9;
+}
+
+.journey-node:nth-child(4) span {
+  color: #5b6472;
+}
+
+.journey-node:nth-child(5) span {
+  color: #f1a21c;
 }
 
 .journey-node:hover span {
@@ -1773,26 +1816,31 @@ button {
 }
 
 .journey-node b {
-  color: var(--land-deep);
+  color: #06113c;
+  font-size: 18px;
+  font-weight: 950;
 }
 
 .journey-node small {
-  max-width: 130px;
-  color: var(--land-muted);
-  font-weight: 750;
+  max-width: 160px;
+  color: #5e6a82;
+  font-size: 15px;
+  line-height: 1.55;
+  font-weight: 650;
 }
 
 .one-id {
   display: inline-flex;
   align-items: center;
   gap: 9px;
-  margin-top: 46px;
-  border: 2px solid rgba(255, 122, 26, 0.32);
+  margin-top: 66px;
+  border: 2px solid #ff7a1a;
   border-radius: 999px;
-  padding: 13px 24px;
-  color: #d34c00;
-  background: #fff;
-  box-shadow: 0 14px 34px rgba(255, 122, 26, 0.16);
+  padding: 17px 38px;
+  color: #df5b0b;
+  background: rgba(255, 255, 255, 0.82);
+  box-shadow: 0 18px 42px rgba(223, 91, 11, 0.12);
+  font-size: 18px;
   font-weight: 950;
 }
 
@@ -2917,6 +2965,141 @@ button {
   border-color: rgba(168, 85, 247, 0.3);
   color: #6d28d9;
   box-shadow: 0 14px 34px rgba(168, 85, 247, 0.14);
+}
+
+.journey-section {
+  background:
+    radial-gradient(circle at 16% 0, rgba(168, 85, 247, 0.14), transparent 28%),
+    linear-gradient(180deg, #f7f1ff 0%, #fff8ff 100%);
+}
+
+.journey-section {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  background: #f7f1ff;
+}
+
+.journey-section::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -2;
+  background: url("./assets/indian-school-campus.png") center / cover no-repeat;
+  opacity: 1;
+}
+
+.journey-section::after {
+  display: none;
+}
+
+.journey-section .kicker {
+  color: #7c3aed;
+}
+
+.journey-section .kicker::before {
+  background: linear-gradient(90deg, #7c3aed, #ec4899);
+}
+
+.journey-section .journey-title {
+  color: #1f1033;
+}
+
+.journey-section .journey-title em {
+  color: #7c3aed;
+}
+
+.journey-section .landing-sub {
+  color: #67537d;
+}
+
+.journey-line::before {
+  background: linear-gradient(90deg, #6d28d9, #8b5cf6, #ec4899, #f0c76a);
+}
+
+.journey-node span {
+  color: #7c3aed;
+  background: rgba(255, 255, 255, 0.9);
+  box-shadow: 0 16px 34px rgba(76, 29, 149, 0.13);
+}
+
+.journey-node:nth-child(2) span {
+  color: #8b5cf6;
+}
+
+.journey-node:nth-child(3) span {
+  color: #a855f7;
+}
+
+.journey-node:nth-child(4) span {
+  color: #ec4899;
+}
+
+.journey-node:nth-child(5) span {
+  color: #d946ef;
+}
+
+.journey-node b {
+  position: relative;
+  overflow: hidden;
+  border: 1px solid rgba(216, 180, 254, 0.38);
+  border-radius: 999px;
+  padding: 6px 16px;
+  color: #ffffff;
+  background: rgba(31, 16, 51, 0.78);
+  box-shadow: 0 14px 30px rgba(31, 16, 51, 0.2);
+  backdrop-filter: blur(8px);
+  transition: transform 0.24s ease, border-color 0.24s ease, background 0.24s ease, box-shadow 0.24s ease;
+}
+
+.journey-node small {
+  position: relative;
+  overflow: hidden;
+  border: 1px solid rgba(216, 180, 254, 0.32);
+  border-radius: 12px;
+  padding: 8px 13px;
+  color: #f3e8ff;
+  background: rgba(76, 29, 149, 0.7);
+  box-shadow: 0 14px 30px rgba(31, 16, 51, 0.18);
+  backdrop-filter: blur(8px);
+  transition: transform 0.24s ease, border-color 0.24s ease, background 0.24s ease, box-shadow 0.24s ease;
+}
+
+.journey-node b::after,
+.journey-node small::after {
+  content: "";
+  position: absolute;
+  inset: -45%;
+  opacity: 0;
+  pointer-events: none;
+  background:
+    radial-gradient(circle at 24% 42%, rgba(255, 255, 255, 0.95) 0 2px, transparent 3px),
+    radial-gradient(circle at 68% 28%, rgba(236, 72, 153, 0.95) 0 1px, transparent 3px),
+    radial-gradient(circle at 78% 72%, rgba(216, 180, 254, 0.92) 0 2px, transparent 4px),
+    linear-gradient(115deg, transparent 30%, rgba(255, 255, 255, 0.34) 48%, transparent 66%);
+  transform: translateX(-36%) rotate(8deg);
+  transition: opacity 0.24s ease, transform 0.46s ease;
+}
+
+.journey-node:hover b,
+.journey-node:hover small {
+  transform: translateY(-3px);
+  border-color: rgba(255, 255, 255, 0.58);
+  background: linear-gradient(135deg, rgba(76, 29, 149, 0.9), rgba(168, 85, 247, 0.84), rgba(236, 72, 153, 0.78));
+  box-shadow: 0 18px 42px rgba(124, 58, 237, 0.32);
+}
+
+.journey-node:hover b::after,
+.journey-node:hover small::after {
+  opacity: 1;
+  transform: translateX(28%) rotate(8deg);
+}
+
+.one-id {
+  border-color: rgba(124, 58, 237, 0.36);
+  color: #6d28d9;
+  background: rgba(255, 255, 255, 0.88);
+  box-shadow: 0 18px 42px rgba(124, 58, 237, 0.14);
 }
 
 .feature-card {

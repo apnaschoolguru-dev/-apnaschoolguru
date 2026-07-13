@@ -579,18 +579,24 @@ function AuthPage({ config, publicWebsiteProfiles = [], onOpenWebsite, mode, set
       <section className="landing-section journey-section" id="journey">
         <div className="landing-wrap center">
           <span className="kicker rv">The core idea</span>
-          <h2 className="landing-h2 rv">One permanentId. Issued once. Kept for life.</h2>
-          <p className="landing-sub rv">It survives grade changes, stream changes, campus transfers, and even role changes.</p>
+          <h2 className="landing-h2 journey-title rv">One <em>permanentId.</em> Issued once. Kept for life.</h2>
+          <p className="landing-sub rv">Every learner gets an immutable identity at first enrolment. It survives grade changes, stream changes, campus transfers, and even role changes.</p>
           <div className="journey-line rv">
-            {["School", "PU College", "Degree", "University", "Alumni"].map((item, index) => (
-              <div className="journey-node" key={item}>
-                <span>{index + 1}</span>
-                <b>{item}</b>
-                <small>{index === 0 ? "Identity issued" : index === 4 ? "Network for life" : "History follows"}</small>
+            {[
+              { label: "School", copy: "Identity issued at first enrolment", Icon: Building2 },
+              { label: "PU College", copy: "Warm join - full history follows", Icon: BookOpen },
+              { label: "Degree", copy: "Same profile, new campus", Icon: GraduationCap },
+              { label: "University", copy: "Continuous academic graph", Icon: LayoutDashboard },
+              { label: "Alumni", copy: "Network for life, not a goodbye", Icon: Sparkles }
+            ].map(({ label, copy, Icon }) => (
+              <div className="journey-node" key={label}>
+                <span><Icon size={30} strokeWidth={2.25} /></span>
+                <b>{label}</b>
+                <small>{copy}</small>
               </div>
             ))}
           </div>
-          <div className="one-id rv"><LockKeyhole size={18} /> Same ID at every step</div>
+          <div className="one-id rv"><LockKeyhole size={18} /> Same ID at every step - that's the whole point.</div>
         </div>
       </section>
 
