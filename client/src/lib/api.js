@@ -1,6 +1,6 @@
 import axios from "axios";
 
-const baseURL = import.meta.env.VITE_API_URL || "/api";
+const baseURL = import.meta.env.VITE_API_URL || (import.meta.env.DEV ? "http://localhost:5000/api" : "/api");
 
 export const api = axios.create({ baseURL });
 
@@ -46,5 +46,20 @@ export async function loadLearning(institutionId) {
 
 export async function loadPublicSite(institutionId) {
   const { data } = await api.get(`/public-site/${institutionId}`);
+  return data;
+}
+
+export async function loadPublicWebsiteProfiles() {
+  const { data } = await api.get("/website-profiles/public");
+  return data;
+}
+
+export async function loadWebsiteProfiles(token) {
+  const { data } = await api.get("/website-profiles", { headers: { Authorization: `Bearer ${token}` } });
+  return data;
+}
+
+export async function saveWebsiteProfile(payload, token) {
+  const { data } = await api.post("/website-profiles", payload, { headers: { Authorization: `Bearer ${token}` } });
   return data;
 }

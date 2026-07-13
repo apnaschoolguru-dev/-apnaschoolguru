@@ -1,7 +1,7 @@
 import { Router } from "express";
 import { allData, roles } from "../data.js";
 import { authenticate, loginUser, registerUser } from "../auth.js";
-import { getData, getIdentities, getInstitutions } from "../store.js";
+import { getData, getIdentities, getInstitutions, getWebsiteProfiles, saveWebsiteProfile } from "../store.js";
 
 export const api = Router();
 
@@ -136,6 +136,23 @@ api.get("/public-site/:institutionId", async (req, res) => {
       "Programs, achievements and campus news update from Apna Gurukul"
     ]
   });
+});
+
+api.get("/website-profiles/public", async (req, res) => {
+  res.json({ profiles: await getWebsiteProfiles() });
+});
+
+api.get("/website-profiles", authenticate, async (req, res) => {
+  res.json({ profiles: await getWebsiteProfiles(req.user) });
+});
+
+api.post("/website-profiles", authenticate, async (req, res) => {
+  try {
+    const profile = await saveWebsiteProfile(req.body, req.user);
+    res.status(201).json({ profile });
+  } catch (error) {
+    res.status(error.status || 500).json({ message: error.message || "Unable to save website profile" });
+  }
 });
 
 api.get("/raw/:name", async (req, res) => {

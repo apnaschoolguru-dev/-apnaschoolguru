@@ -34,25 +34,43 @@ function sign(user) {
 }
 
 async function findUserByEmail(email) {
+  const normalizedEmail = email.toLowerCase();
   if (useMongo) {
-    return User.findOne({ email: email.toLowerCase() }).lean();
+    return User.findOne({ email: normalizedEmail }).lean();
   }
-  return memoryUsers.find((user) => user.email === email.toLowerCase());
+  return memoryUsers.find((user) => user.email === normalizedEmail);
 }
 
 async function findUserById(id) {
+  const memoryUser = memoryUsers.find((user) => user.id === id);
   if (useMongo) {
-    return User.findOne({ id }).lean();
+    return (await User.findOne({ id }).lean()) || memoryUser;
   }
-  return memoryUsers.find((user) => user.id === id);
+  return memoryUser;
+}
+
+function findSeedUserByEmail(email) {
+  return memoryUsers.find((user) => user.email === String(email || "").toLowerCase());
 }
 
 export async function loginUser(email, password) {
   const user = await findUserByEmail(email);
+  const seedUser = findSeedUserByEmail(email);
+  if (!user && seedUser) {
+    const seedOk = await bcrypt.compare(password, seedUser.passwordHash);
+    return seedOk ? { token: sign(seedUser), user: publicUser(seedUser) } : null;
+  }
+
   if (!user) return null;
   const ok = await bcrypt.compare(password, user.passwordHash);
-  if (!ok) return null;
-  return { token: sign(user), user: publicUser(user) };
+  if (ok) return { token: sign(user), user: publicUser(user) };
+
+  if (seedUser) {
+    const seedOk = await bcrypt.compare(password, seedUser.passwordHash);
+    if (seedOk) return { token: sign(seedUser), user: publicUser(seedUser) };
+  }
+
+  return null;
 }
 
 export async function registerUser(input) {

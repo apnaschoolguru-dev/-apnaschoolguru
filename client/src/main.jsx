@@ -21,7 +21,7 @@ import {
   Users,
   WalletCards
 } from "lucide-react";
-import { loadConfig, loadDashboard, loadLearning, loadMe, loadProfile, loadPublicSite, login, register, searchAll } from "./lib/api";
+import { loadConfig, loadDashboard, loadLearning, loadMe, loadProfile, loadPublicSite, loadPublicWebsiteProfiles, loadWebsiteProfiles, login, register, saveWebsiteProfile, searchAll } from "./lib/api";
 import "./styles.css";
 
 const nav = [
@@ -46,6 +46,7 @@ const roleModules = {
     { id: "student-data-audit", label: "Student Data Audit", icon: LockKeyhole, status: "Restricted", description: "Student personal data requires an audited support reason before access.", reads: ["Audit log"], writes: ["Audit entry"], actions: ["Request audited access", "Review access log", "Close support case"] }
   ],
   management: [
+    { id: "website-generator", label: "Website Generator", icon: Sparkles, status: "Create", description: "Build and publish your institution website with public/private visibility controls.", reads: ["Institution", "Public website profile"], writes: ["Website profile"], actions: ["Edit details", "Set visibility", "Publish website"] },
     { id: "institution-profile", label: "Institution Profile", icon: Building2, status: "Editable", description: "Name, type, logo, address, accreditation status, and campus photo.", reads: ["Institution"], writes: ["Institution"], actions: ["Edit profile", "Update accreditation", "Upload campus photo"] },
     { id: "institution-dashboard", label: "Institution Dashboard", icon: LayoutDashboard, status: "Live", description: "Live counts for students, teachers, classes/branches, active users, and attendance overview.", reads: ["Institution", "Membership", "Attendance"], writes: [], actions: ["View counts", "Review engagement", "Open attendance overview"] },
     { id: "people-management", label: "People Management", icon: Users, status: "Editable", description: "List, add, edit students and teachers, assign classes/branches, and bulk import CSV.", reads: ["Person", "Membership"], writes: ["Person", "Membership"], actions: ["Add student", "Add teacher", "Bulk import CSV", "Assign class/branch"] },
@@ -150,8 +151,12 @@ function App() {
   const [query, setQuery] = useState("");
   const [results, setResults] = useState([]);
   const [profile, setProfile] = useState(null);
+  const [publicWebsiteProfiles, setPublicWebsiteProfiles] = useState([]);
+  const [websiteProfiles, setWebsiteProfiles] = useState([]);
+  const [selectedPublicWebsite, setSelectedPublicWebsite] = useState(null);
 
   useEffect(() => {
+    loadPublicWebsiteProfiles().then((data) => setPublicWebsiteProfiles(data.profiles || [])).catch(() => setPublicWebsiteProfiles([]));
     loadConfig().then(async (data) => {
       setConfig(data);
       const token = localStorage.getItem("ag_token");
@@ -171,6 +176,14 @@ function App() {
     loadPublicSite(institutionId).then(setPublicSite).catch(() => setPublicSite(null));
     searchAll("", institutionId).then((data) => setResults(data.results));
   }, [institutionId]);
+
+  useEffect(() => {
+    if (!session?.token) {
+      setWebsiteProfiles([]);
+      return;
+    }
+    loadWebsiteProfiles(session.token).then((data) => setWebsiteProfiles(data.profiles || [])).catch(() => setWebsiteProfiles([]));
+  }, [session]);
 
   const institution = dashboard?.institution || config?.institutions?.find((item) => item.id === institutionId);
   const roleNav = roleModules[role] || [];
@@ -251,6 +264,17 @@ function App() {
     }
   }
 
+  async function handleWebsiteSave(payload) {
+    if (!session?.token) return;
+    const result = await saveWebsiteProfile(payload, session.token);
+    setWebsiteProfiles((current) => {
+      const next = current.filter((item) => item.id !== result.profile.id && item.institutionId !== result.profile.institutionId);
+      return [result.profile, ...next];
+    });
+    const publicData = await loadPublicWebsiteProfiles();
+    setPublicWebsiteProfiles(publicData.profiles || []);
+  }
+
   function signOut() {
     localStorage.removeItem("ag_token");
     setSession(null);
@@ -263,7 +287,10 @@ function App() {
   }
 
   if (!session) {
-    return <AuthPage config={config} mode={authMode} setMode={setAuthMode} onSubmit={handleAuth} error={authError} />;
+    if (selectedPublicWebsite) {
+      return <GeneratedPublicWebsite profile={selectedPublicWebsite} onBack={() => setSelectedPublicWebsite(null)} />;
+    }
+    return <AuthPage config={config} publicWebsiteProfiles={publicWebsiteProfiles} onOpenWebsite={setSelectedPublicWebsite} mode={authMode} setMode={setAuthMode} onSubmit={handleAuth} error={authError} />;
   }
 
   if (!dashboard) {
@@ -348,7 +375,14 @@ function App() {
         {view === "dashboard" && <Dashboard dashboard={dashboard} profile={profile} user={session.user} institution={institution} role={role} roleMeta={roleMeta} />}
         {view === "search" && <SearchView results={results} query={query} onOpenProfile={openProfile} />}
         {view === "profile" && <ProfileView profile={profile} />}
-        {view.startsWith("module:") && <ModuleView module={roleNav.find((item) => `module:${item.id}` === view)} profile={profile} dashboard={dashboard} learning={learning} user={session.user} institution={institution} role={role} />}
+        {view === "module:website-generator" && (
+          <WebsiteGeneratorView
+            institution={institution}
+            profiles={websiteProfiles}
+            onSave={handleWebsiteSave}
+          />
+        )}
+        {view.startsWith("module:") && view !== "module:website-generator" && <ModuleView module={roleNav.find((item) => `module:${item.id}` === view)} profile={profile} dashboard={dashboard} learning={learning} user={session.user} institution={institution} role={role} />}
         {view === "learning" && <LearningView learning={learning} />}
         {view === "academics" && <AcademicsView profile={profile} dashboard={dashboard} user={session.user} institution={institution} roleMeta={roleMeta} />}
         {view === "fees" && <FeesView profile={profile} user={session.user} />}
@@ -361,7 +395,7 @@ function App() {
   );
 }
 
-function AuthPage({ config, mode, setMode, onSubmit, error }) {
+function AuthPage({ config, publicWebsiteProfiles = [], onOpenWebsite, mode, setMode, onSubmit, error }) {
   const [form, setForm] = useState({
     name: "",
     email: "admin@cmr.test",
@@ -493,6 +527,29 @@ function AuthPage({ config, mode, setMode, onSubmit, error }) {
         <span>Built for education groups like</span>
         <b>Multi-campus Trusts</b><b>K-12 Groups</b><b>PU Colleges</b><b>Engineering Institutes</b><b>Universities</b>
       </div>
+
+      {publicWebsiteProfiles.length > 0 && (
+        <section className="landing-section public-directory">
+          <div className="landing-wrap">
+            <div className="public-directory-header rv">
+              <div className="public-design-copy">
+                <h2>Public websites for every campus, powered by Apna Gurukul</h2>
+                <p className="public-design-sub">Give each institution a branded online presence with admissions, achievements, staff, results, and live campus updates connected to the same education platform.</p>
+              </div>
+              <button
+                className="public-explore-all"
+                type="button"
+                onClick={() => document.querySelector(".website-card-grid")?.scrollIntoView({ behavior: "smooth", block: "start" })}
+              >
+                Explore all
+              </button>
+            </div>
+            <div className="website-card-grid">
+              {publicWebsiteProfiles.map((profile) => <WebsiteFlipCard profile={profile} onOpen={onOpenWebsite} key={profile.id} />)}
+            </div>
+          </div>
+        </section>
+      )}
 
       <section className="landing-section problem" id="why">
         <div className="landing-wrap">
@@ -688,6 +745,362 @@ function AuthPage({ config, mode, setMode, onSubmit, error }) {
         </div>
       </footer>
     </main>
+  );
+}
+
+function WebsiteFlipCard({ profile, onOpen }) {
+  const [flipped, setFlipped] = useState(false);
+  const stats = profile.stats || {};
+  const color = profile.brandColor || "#6d28d9";
+  const domain = `${String(profile.name || "institution").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "")}.edu.in`;
+  const clickable = typeof onOpen === "function";
+  const benefits = getWebsiteBenefits(profile.type);
+  const openWebsite = (event) => {
+    event.stopPropagation();
+    if (clickable) onOpen(profile);
+  };
+  return (
+    <article
+      className={`website-flip-card${flipped ? " is-flipped" : ""}`}
+      style={{ "--siteColor": color }}
+      role="button"
+      tabIndex={0}
+      aria-label={`${profile.name} public website preview. Tap to flip.`}
+      onClick={() => setFlipped((value) => !value)}
+      onKeyDown={(event) => {
+        if (event.key === "Enter" || event.key === " ") {
+          event.preventDefault();
+          setFlipped((value) => !value);
+        }
+      }}
+    >
+      <div className="website-flip-inner">
+        <div className="website-flip-face website-flip-front">
+          <div className="browser-preview">
+            <div className="browser-bar">
+              <i /><i /><i />
+              <span>{domain}</span>
+            </div>
+            <div className="mini-site-nav">
+              <b><span />{profile.name}</b>
+              <em /><em /><em />
+            </div>
+            <div className="mini-site-hero">
+              <strong>{profile.tagline || "A future-ready institution website"}</strong>
+              <small>{profile.board || profile.type}</small>
+              <span className="mini-site-button">Explore</span>
+            </div>
+            <div className="mini-site-stats">
+              <span><b>{stats.students || "1.2k"}</b><small>Students</small></span>
+              <span><b>{stats.staff || "68"}</b><small>Staff</small></span>
+              <span><b>{stats.results || "98%"}</b><small>Results</small></span>
+            </div>
+          </div>
+          <div className="website-card-meta">
+            <h3>{profile.type || "Institution"}</h3>
+            <span>Free ✦</span>
+          </div>
+        </div>
+        <div className="website-flip-face website-flip-back">
+          <h3>{profile.type || "Institution"} gets:</h3>
+          <ul>
+            {benefits.map((benefit) => <li key={benefit}>{benefit}</li>)}
+          </ul>
+          <div className="website-flip-price">₹0<small>public website included.</small></div>
+          {clickable && <button type="button" onClick={openWebsite}>Open website</button>}
+          <p>{profile.city || "City"} / {profile.board || "Affiliation configured"}</p>
+        </div>
+      </div>
+    </article>
+  );
+}
+
+function getWebsiteBenefits(type = "") {
+  const lower = type.toLowerCase();
+  if (lower.includes("school")) {
+    return ["Admissions page, always current", "Events & achievements feed", "Faculty & facilities showcase", "Your domain, your branding"];
+  }
+  if (lower.includes("pu")) {
+    return ["Combinations & syllabus pages", "Toppers & results wall", "CET/NEET highlights", "Admission enquiry built in"];
+  }
+  if (lower.includes("university")) {
+    return ["All schools & programmes", "Research & campus pages", "Multi-campus rollup", "Auto-updated, zero effort"];
+  }
+  return ["Department & faculty pages", "Live placement stats", "Research & labs showcase", "SEO-ready, mobile-first"];
+}
+
+function getGeneratedPrograms(type = "") {
+  const lower = type.toLowerCase();
+  if (lower.includes("school")) {
+    return [
+      ["Pre-Primary", "Activity based foundation for ages 3-6."],
+      ["Primary (1-5)", "Strong basics in language, maths and environmental science."],
+      ["Middle (6-8)", "Concept-first learning with labs, projects and clubs."],
+      ["High School (9-10)", "Board preparation with mentoring and test series."]
+    ];
+  }
+  if (lower.includes("university")) {
+    return [
+      ["School of Computing", "Technology programmes with industry labs."],
+      ["School of Management", "Leadership, entrepreneurship and placement readiness."],
+      ["School of Sciences", "Research-led undergraduate and postgraduate programmes."],
+      ["School of Design", "Creative problem solving and communication design."]
+    ];
+  }
+  if (lower.includes("pu")) {
+    return [
+      ["Science", "PCMB and PCMC combinations for medicine and engineering paths."],
+      ["Commerce", "Accounts, business studies and economics with foundation support."],
+      ["Arts", "Humanities combinations for civil service and social science pathways."],
+      ["Competitive Coaching", "CET, NEET and board exam preparation."]
+    ];
+  }
+  return [
+    ["Computer Science", "Software, AI and data systems with practical labs."],
+    ["Electronics", "VLSI, embedded systems and communication technology."],
+    ["Mechanical", "Design, thermal and manufacturing streams."],
+    ["Civil", "Structures, transportation and smart cities."]
+  ];
+}
+
+function GeneratedPublicWebsite({ profile, onBack }) {
+  const color = profile.brandColor || "#111f5e";
+  const stats = profile.stats || {};
+  const facilities = profile.facilities?.length ? profile.facilities : ["Science labs", "Library", "Sports ground"];
+  const programs = getGeneratedPrograms(profile.type);
+  const initials = initialsFor(profile.name);
+
+  return (
+    <main className="generated-site" style={{ "--siteColor": color }}>
+      <div className="generated-backbar">
+        <button onClick={onBack}>Back to cards</button>
+        <span>Generated by <b>Apna Gurukul</b> / Free</span>
+      </div>
+      <div className="generated-top">
+        <span>{profile.email || "office@institution.edu.in"}</span>
+        <span>{profile.city || "Campus city"}, India</span>
+      </div>
+      <nav className="generated-nav">
+        <div className="generated-wrap">
+          <a className="generated-logo" href="#site-top"><span>{initials}</span><b>{profile.name}<small>{profile.board || profile.type}</small></b></a>
+          <div>
+            <a href="#site-about">About</a>
+            <a href="#site-programs">Programmes</a>
+            <a href="#site-facilities">Facilities</a>
+            <a href="#site-achievements">Achievements</a>
+            <a href="#site-contact">Contact</a>
+          </div>
+          <a className="generated-cta" href="#site-contact">Admissions Open</a>
+        </div>
+      </nav>
+
+      <header className="generated-hero" id="site-top">
+        <div className="generated-wrap generated-hero-grid">
+          <div>
+            <div className="generated-badges">
+              <span>{profile.board || profile.type}</span>
+              {profile.established && <span>Estd. {profile.established}</span>}
+              <span>Admissions Open 2026-27</span>
+            </div>
+            <h1>{profile.name}</h1>
+            <p>{profile.tagline || "A future-ready institution built for students and families."}</p>
+            <div className="generated-actions">
+              <a href="#site-contact">Apply for Admission</a>
+              <a href="#site-about">Explore Campus</a>
+            </div>
+          </div>
+          <div className="generated-art">{initials}</div>
+        </div>
+      </header>
+
+      <section className="generated-stats">
+        <div className="generated-wrap">
+          <span><b>{stats.students || "1.2k"}</b><small>Students</small></span>
+          <span><b>{stats.staff || "68"}</b><small>Staff</small></span>
+          <span><b>{stats.results || "98%"}</b><small>Results</small></span>
+          <span><b>{profile.established || "2001"}</b><small>Established</small></span>
+        </div>
+      </section>
+
+      <section className="generated-section" id="site-about">
+        <div className="generated-wrap">
+          <span className="generated-kicker">About Us</span>
+          <h2>Welcome to {profile.name}</h2>
+          <p>{profile.name} is a {profile.board || profile.type} institution in {profile.city || "your city"}. {profile.tagline || "The campus combines strong academics with a culture where every student is known by name."}</p>
+        </div>
+      </section>
+
+      <section className="generated-section generated-alt" id="site-programs">
+        <div className="generated-wrap">
+          <span className="generated-kicker">Academics</span>
+          <h2>Programmes We Offer</h2>
+          <div className="generated-card-grid">
+            {programs.map(([title, copy]) => <article key={title}><b>{title}</b><p>{copy}</p></article>)}
+          </div>
+        </div>
+      </section>
+
+      <section className="generated-section" id="site-facilities">
+        <div className="generated-wrap">
+          <span className="generated-kicker">Campus Life</span>
+          <h2>Facilities</h2>
+          <div className="generated-facilities">{facilities.map((item) => <span key={item}>{item}</span>)}</div>
+          <div className="generated-gallery"><div>Campus</div><div>Library</div><div>Labs</div><div>Sports</div></div>
+        </div>
+      </section>
+
+      <section className="generated-section generated-alt" id="site-achievements">
+        <div className="generated-wrap">
+          <span className="generated-kicker">Pride of the Campus</span>
+          <h2>Recent Achievements</h2>
+          <div className="generated-achievements">
+            <article><b>Academic excellence</b><small>{stats.results || "98%"} latest results</small></article>
+            <article><b>Campus growth</b><small>{stats.students || "1.2k"} active learners</small></article>
+            <article><b>Faculty strength</b><small>{stats.staff || "68"} staff members</small></article>
+          </div>
+          {(profile.principalName || profile.principalQuote) && (
+            <div className="generated-principal">
+              <span>{initialsFor(profile.principalName || profile.name)}</span>
+              <div>
+                <blockquote>{profile.principalQuote || "We are committed to every student who joins our family."}</blockquote>
+                <b>{profile.principalName || "Principal"}<small>Principal, {profile.name}</small></b>
+              </div>
+            </div>
+          )}
+        </div>
+      </section>
+
+      <section className="generated-contact" id="site-contact">
+        <div className="generated-wrap">
+          <div>
+            <h2>Admissions Open 2026-27</h2>
+            <p>Visit the campus, call us, or drop an enquiry. The admissions team responds quickly.</p>
+            <span>{profile.phone || "+91 98765 43210"}</span>
+            <span>{profile.email || "office@institution.edu.in"}</span>
+            <span>{profile.address || profile.city || "Campus address"}</span>
+          </div>
+          <form>
+            <h3>Quick Enquiry</h3>
+            <input placeholder="Parent / Student name" />
+            <input placeholder="Phone number" />
+            <textarea rows="3" placeholder="Which class / course are you looking for?" />
+            <button type="button">Send Enquiry</button>
+          </form>
+        </div>
+      </section>
+
+      <footer className="generated-footer">
+        <div className="generated-wrap">
+          <span>© 2026 {profile.name}. All rights reserved.</span>
+          <span>Website generated free by Apna Gurukul</span>
+        </div>
+      </footer>
+    </main>
+  );
+}
+
+function WebsiteGeneratorView({ institution, profiles, onSave }) {
+  const existing = profiles.find((profile) => profile.institutionId === institution?.id);
+  const [form, setForm] = useState(() => ({
+    institutionId: institution?.id || "cmr-engg",
+    visibility: existing?.visibility || "public",
+    name: existing?.name || institution?.name || "",
+    type: existing?.type || institution?.type || "College",
+    board: existing?.board || "VTU Affiliated",
+    city: existing?.city || "Bengaluru",
+    address: existing?.address || "",
+    phone: existing?.phone || "+91 98765 43210",
+    email: existing?.email || "admissions@institution.edu.in",
+    tagline: existing?.tagline || "Building learners, leaders, and lifelong alumni.",
+    established: existing?.established || String(institution?.stats?.years ? new Date().getFullYear() - institution.stats.years : 2001),
+    brandColor: existing?.brandColor || institution?.theme?.primary || "#6d28d9",
+    principalName: existing?.principalName || "",
+    principalQuote: existing?.principalQuote || "We prepare students for the world they will help build.",
+    facilities: existing?.facilities?.join(", ") || "Innovation labs, Digital library, Sports ground, Transport",
+    students: existing?.stats?.students || institution?.stats?.students?.toLocaleString("en-IN") || "1.2k",
+    staff: existing?.stats?.staff || institution?.stats?.faculty || "68",
+    results: existing?.stats?.results || "98%"
+  }));
+  const [status, setStatus] = useState("");
+
+  useEffect(() => {
+    setForm((current) => ({ ...current, institutionId: institution?.id || current.institutionId, name: current.name || institution?.name || "" }));
+  }, [institution]);
+
+  function update(field, value) {
+    setForm((current) => ({ ...current, [field]: value }));
+  }
+
+  async function submit(event) {
+    event.preventDefault();
+    setStatus("Saving...");
+    try {
+      await onSave({
+        ...form,
+        facilities: form.facilities.split(",").map((item) => item.trim()).filter(Boolean),
+        stats: { students: form.students, staff: form.staff, results: form.results }
+      });
+      setStatus(form.visibility === "public" ? "Published publicly on the home page." : "Saved privately for your institution workspace.");
+    } catch (error) {
+      setStatus(error.response?.data?.message || "Unable to save website profile.");
+    }
+  }
+
+  const preview = {
+    ...form,
+    facilities: form.facilities.split(",").map((item) => item.trim()).filter(Boolean),
+    stats: { students: form.students, staff: form.staff, results: form.results }
+  };
+
+  return (
+    <section className="website-builder-screen">
+      <div className="builder-head">
+        <div>
+          <PanelTitle icon={Sparkles} title="Website Generator" />
+          <p className="subtle">Management-only website builder. Public profiles appear on the landing page; private profiles are visible only to your institution users and super-admin.</p>
+        </div>
+        <span className={form.visibility === "public" ? "visibility-pill public" : "visibility-pill"}>{form.visibility}</span>
+      </div>
+
+      <div className="website-builder-grid">
+        <form className="website-builder-form panel" onSubmit={submit}>
+          <div className="visibility-toggle">
+            <span>Visibility</span>
+            <button type="button" className={form.visibility === "private" ? "active" : ""} onClick={() => update("visibility", "private")}>Private</button>
+            <button type="button" className={form.visibility === "public" ? "active" : ""} onClick={() => update("visibility", "public")}>Public</button>
+          </div>
+          <div className="form-grid">
+            <label>Institution name<input value={form.name} onChange={(event) => update("name", event.target.value)} /></label>
+            <label>Type<input value={form.type} onChange={(event) => update("type", event.target.value)} /></label>
+            <label>Board / affiliation<input value={form.board} onChange={(event) => update("board", event.target.value)} /></label>
+            <label>City<input value={form.city} onChange={(event) => update("city", event.target.value)} /></label>
+            <label>Address<input value={form.address} onChange={(event) => update("address", event.target.value)} /></label>
+            <label>Established<input value={form.established} onChange={(event) => update("established", event.target.value)} /></label>
+            <label>Phone<input value={form.phone} onChange={(event) => update("phone", event.target.value)} /></label>
+            <label>Email<input value={form.email} onChange={(event) => update("email", event.target.value)} /></label>
+            <label>Brand color<input type="color" value={form.brandColor} onChange={(event) => update("brandColor", event.target.value)} /></label>
+            <label className="span-2">Tagline<input value={form.tagline} onChange={(event) => update("tagline", event.target.value)} /></label>
+            <label>Principal name<input value={form.principalName} onChange={(event) => update("principalName", event.target.value)} /></label>
+            <label className="span-3">Principal quote<textarea rows="3" value={form.principalQuote} onChange={(event) => update("principalQuote", event.target.value)} /></label>
+            <label className="span-3">Facilities, comma separated<input value={form.facilities} onChange={(event) => update("facilities", event.target.value)} /></label>
+            <label>Students<input value={form.students} onChange={(event) => update("students", event.target.value)} /></label>
+            <label>Staff<input value={form.staff} onChange={(event) => update("staff", event.target.value)} /></label>
+            <label>Results<input value={form.results} onChange={(event) => update("results", event.target.value)} /></label>
+          </div>
+          {status && <div className="save-status">{status}</div>}
+          <button className="auth-submit" type="submit">Save Website Profile</button>
+        </form>
+
+        <div className="website-preview-panel">
+          <WebsiteFlipCard profile={preview} />
+          <div className="website-detail-preview">
+            <h3>{form.name}</h3>
+            <p>{form.tagline}</p>
+            <div>{preview.facilities.map((facility) => <span key={facility}>{facility}</span>)}</div>
+          </div>
+        </div>
+      </div>
+    </section>
   );
 }
 
